@@ -10,7 +10,7 @@ const ITEMS = {
   stone: { n: 'Stone', icon: 'ic_stone', price: 2, d: 'For building. Break rocks to get more.' },
   fiber: { n: 'Fiber', icon: 'ic_fiber', price: 1, d: 'Plant fibers from weeds. Used for rope and cloth.' },
 };
-Object.assign(ITEMS, farmItems(), townItems(), fishItems(), mineItems()); Object.assign(ITEMS, barItems(), decorItems(), craftItems(), relicItems(), moreItems()); skillPrices();
+Object.assign(ITEMS, farmItems(), townItems(), fishItems(), mineItems()); Object.assign(ITEMS, barItems(), decorItems(), craftItems(), relicItems(), moreItems(), forestItems(), animalItems()); skillPrices();
 const TOOL_ANIM = { axe: 'axe', pick: 'mining', scythe: 'attack', hoe: 'dig', can: 'watering' }, TOOL_COST = { axe: 1.5, pick: 1.5, scythe: 0, hoe: 1, can: 1 }, TOOL_SPEED = { dig: 24, watering: 10 };
 const INV_SIZE = 24, HOTBAR = 8;
 
@@ -86,7 +86,7 @@ function faceToward(x, y) { const vx = x + .5 - player.x, vy = y + .5 - player.y
 
 function interactTarget() {
   const [fx, fy] = facingCell(); const cells = [[fx, fy], [Math.floor(player.x), Math.floor(player.y - 1)]];
-  for (const [x, y] of cells) { const r = World.owner(x, y); if (r && ['tent', 'sign', 'crate', 'campfire', 'bin', 'cart', 'bld', 'anvil', 'ifurn', 'shell', 'wreck', 'lighthouse', 'ladder', 'ladder_up', 'minecart', 'stairs_down', 'stairs_up', 'mcart', 'boards', 'bridge_broken', 'chasm', 'cchest', 'crystal', 'oforge', 'oanvil', 'pillar', 'ctorch', 'decor', 'bench', 'mach', 'chest2', 'fwell', 'gate', 'bezstall', 'bezcart'].includes(r.o.t)) return r }
+  for (const [x, y] of cells) { const r = World.owner(x, y); if (r && ['tent', 'sign', 'crate', 'campfire', 'bin', 'cart', 'bld', 'forage', 'trough', 'anvil', 'ifurn', 'shell', 'wreck', 'lighthouse', 'ladder', 'ladder_up', 'minecart', 'stairs_down', 'stairs_up', 'mcart', 'boards', 'bridge_broken', 'chasm', 'cchest', 'crystal', 'oforge', 'oanvil', 'pillar', 'ctorch', 'decor', 'bench', 'mach', 'chest2', 'fwell', 'gate', 'bezstall', 'bezcart'].includes(r.o.t)) return r }
   return null;
 }
 async function action() {
@@ -95,11 +95,16 @@ async function action() {
   if (fishing) { fishAction(); return }
   if (state.inBoat) { boatAction(); return }
   const vn = villagerNear(); if (vn) { talkTo(vn); return }
+  if (await animalAction()) return;
   if (boatAction()) return;
   let it = interactTarget(); toolAim = null;
   if (it && toolWins(it)) { toolAim = { x: it.x, y: it.y }; it = null }
   if (it && it.o.t === 'boards' && selItem() && ITEMS[selItem().id].tool === 'axe') it = null;   // holding the axe: swing at the boards   // holding a pickaxe, axe or hoe: knock it loose instead
   if (it) {
+    if (it.o.t === 'forage') { pickForage(it); return }
+    if (it.o.t === 'trough') { troughAction(it); return }
+    if (it.o.shop === 'ranch') { shopOpen('ranch') ? openRanch() : say(closedMsg('ranch')); return }
+    if (it.o.t === 'bld' && World.cur === 'farm' && (it.o.k === 'coop' || it.o.k === 'barn')) { openAnimalPanel(it.o.k); return }
     if (await craftInteract(it)) return;
     if (it.o.t === 'bld' || it.o.t === 'anvil') { const k = it.o.k; if (it.o.t === 'anvil') say('Jesse’s outdoor anvil, for big jobs on sunny days. His shop is inside.'); else if (it.o.shop === 'market') openMarket(); else if (k === 'smithy') tryBuildingDoor('smithy'); else if (k === 'inn') tryBuildingDoor('inn'); else if (k === 'synagogue') tryBuildingDoor('synagogue'); else if (k === 'carpenter') tryBuildingDoor('carpenter'); else if (k === 'farmhouse') { const v = await say('Your farmhouse. Go to sleep for the night?', [['Sleep', 1], ['Not yet', 0]]); if (v) goSleep() } else if (k === 'coop' || k === 'barn') say(`Your new ${k} smells of fresh timber. It’s ready for animals, which are coming soon!`); else if (k === 'well') say('The old town well. The water is cool and clear.'); else say(pick(['A villager’s home. Nobody answers when you knock.', 'A villager’s home. It looks like nobody is in right now.', 'Someone’s home. You hear a pot bubbling inside, but nobody comes to the door.'])); return }
     if (it.o.t === 'ifurn') { furnitureAction(it.o); return }
@@ -209,7 +214,7 @@ function newDay(passed) {
   state.lastShip = state.bin.map(b => ({ id: b.id, n: b.n, v: b.n * (ITEMS[b.id].price || 0) })); const earned = state.lastShip.reduce((a, b) => a + b.v, 0);
   state.money += earned; state.stats.earned = (state.stats.earned || 0) + earned; state.bin = [];
   const late = state.time; state.totalDay++; state.day++; let newSeason = false; if (state.day > DAYS_PER_SEASON) { state.day = 1; state.season = (state.season + 1) % 4; newSeason = true; if (state.season === 0) state.year++ }
-  state.withered = growNight(newSeason); craftNight(); finishUpgrade();
+  state.withered = growNight(newSeason); craftNight(); animalsNight(); refreshForest(); finishUpgrade();
   state.time = 360; minuteAcc = 0; state.energy = passed ? Math.round(state.maxE / 2) : (late > 24 * 60 ? Math.round(state.maxE * .8) : state.maxE); state.stats.days++;
   regrowFarm();
   player.x = World.TENT.x + .5; player.y = World.TENT.y + 1.7; player.dir = 's'; drops.forEach(d => { d.x = player.x; d.y = player.y });
@@ -259,7 +264,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function travel(map, x, y, dir) {
   if (sleeping) return; sleeping = true; const f = $('#fade'); f.style.transition = 'opacity .3s'; f.classList.add('on'); await wait(320);
   useMap(map); player.x = x; player.y = y; player.dir = dir || (map === 'town' ? 'r' : 'l'); drops = []; snapCam();
-  f.classList.remove('on'); await wait(300); f.style.transition = ''; sleeping = false; banner(ROOMS[map] ? ROOMS[map].name : map === 'mine' ? caveName() : map === 'town' ? 'Bethlehem' : map === 'jordan' ? JORDAN.name : map === 'sea' ? 'The Open Sea' : map === 'sinai' ? 'Mount Sinai' : state.look.farm);
+  f.classList.remove('on'); await wait(300); f.style.transition = ''; sleeping = false; banner(ROOMS[map] ? ROOMS[map].name : map === 'mine' ? caveName() : map === 'town' ? 'Bethlehem' : map === 'jordan' ? JORDAN.name : map === 'sea' ? 'The Open Sea' : map === 'sinai' ? 'Mount Sinai' : map === 'forest' ? FOREST.name : state.look.farm);
 }
 
 // ---------- saving ----------
@@ -280,7 +285,7 @@ function load() {
     else { state.px = World.TENT.x + .5; state.py = World.TENT.y + 1.7; state.newMap = 1 }   // farm map got bigger: keep your things, give you the new land
     player = mkPlayer(state.px, state.py); drops = []; (d.drops || []).forEach(([id, x, y]) => drops.push({ id, x, y, z: 0, vx: 0, vy: 0, vz: 0, t: 1 }));
     if (!state.bin) state.bin = []; if (!state.chest) state.chest = new Array(INV_SIZE).fill(null); if (state.maxE < 150) { state.energy = Math.min(150, state.energy + 150 - state.maxE); state.maxE = 150 } ensureBin(); const movedCart = removeCart(); if (state.can === undefined) state.can = CAN_MAX; giveStarter(true);
-    fillBorder(Math.random); World.objs.forEach((o, i) => { if (o && o.t === 'sign' && /Bethlehem/.test(o.text || '')) World.objs[i] = null }); placeRoadSign(W - 6, World.EXIT.y - 1, FARM_SIGN); storeMap('farm'); useMap(World.maps[state.map] ? state.map : 'farm');
+    fillBorder(Math.random); World.objs.forEach((o, i) => { if (o && o.t === 'sign' && /Bethlehem/.test(o.text || '')) World.objs[i] = null }); placeRoadSign(W - 6, World.EXIT.y - 1, FARM_SIGN); openForestPath(); storeMap('farm'); ensureTroughs(); if (!state.forage || state.forage.d !== state.totalDay) refreshForest(); else applyForage(); useMap(World.maps[state.map] ? state.map : 'farm');
     if (movedCart && state.farmStart) setTimeout(() => say('The merchant has packed up his cart and moved to the new market in Bethlehem. Follow the road east off your farm to find the town!'), 1700);
     splitStacks(); const bagMoved = fitBag(); if (bagMoved) setTimeout(() => say(`Your backpack now holds 2 rows. ${bagMoved} stack${bagMoved > 1 ? 's' : ''} that didn’t fit went into your storage chest by the tent. Tobiah sells bigger bags at the market in Bethlehem.`), 1900);
     look = buildCharacter(state.look); return true;
@@ -452,9 +457,13 @@ function update(dt) {
     // brush through tall grass
     const o = World.get(Math.floor(player.x), Math.floor(player.y)); if (o && o.t === 'grass') o.shake = .15;
   } else { player.moving = false }
-  updateDrops(dt); updateVillagers(dt);
+  updateDrops(dt); updateVillagers(dt); updateAnimals(dt);
   checkDoors(); if (World.cur === 'sinai') updateSinai(dt);
   if (World.cur === 'farm' && player.x > W - 1.3) travel('town', TOWN.entry.x + 1.5, TOWN.entry.y + 1);
+  else if (World.cur === 'farm' && player.y > H - 1.3 && player.x > FOREST.north[0] - .5 && player.x < FOREST.north[1] + 1.5) travel('forest', clamp(player.x, FOREST.north[0] + .3, FOREST.north[1] + .7), 1.8, 's');
+  else if (World.cur === 'forest' && player.y < 1.1) travel('farm', clamp(player.x, FOREST.north[0] + .3, FOREST.north[1] + .7), H - 1.8, 'n');
+  else if (World.cur === 'forest' && player.x > W - 1.3) travel('town', 1.8, TOWN.forest + 1, 'r');
+  else if (World.cur === 'town' && player.x < 1.3 && player.y > TOWN.forest - 2) travel('forest', W - 2.4, 31, 'l');
   else if (World.cur === 'town' && player.x < 1.3) travel('farm', W - 2.4, World.EXIT.y + 1);
   else if (World.cur === 'town' && player.y < 1.1 && player.x > 23 && player.x < 27) travel('sinai', 31.5 + (player.x - 24.5), H - 1.7, 'n');
   else if (World.cur === 'sinai' && player.y > H - 1.1) travel('town', clamp(24.5 + (player.x - 31.5), 24.2, 25.8), 1.8, 's');
@@ -531,6 +540,7 @@ function render() {
   for (const n of npcs) if (n.map === World.cur) D.push([n.y, 5, n]);
   if (state && !state.inBoat && boat().map === World.cur) D.push([boat().y - .2, 6, boat()]);
   for (const f of falling) D.push([f.y + .95, 2, f]);
+  for (const l of shownAnimals()) D.push([l.y, 7, l]);
   D.sort((a, b) => a[0] - b[0]);
   const py = showPlayer ? player.y : -1e9, signsBack = [], signsFront = [];
   for (const d of D) {
@@ -538,6 +548,7 @@ function render() {
     if (d[1] === 0) { drawObject(g, d[2], d[3], d[4], GT); const L = signFor(d[2]); if (L) (g === bx ? signsBack : signsFront).push([L[0], d[3] * 16 + (d[2].t === 'bld' ? BLD[d[2].k][1] * 8 : 8), d[4] * 16 + 16 - L[1]]) }
     else if (d[1] === 4) drawCrop(g, d[2], d[3], d[4], GT);
     else if (d[1] === 5) drawVillager(g, d[2]);
+    else if (d[1] === 7) drawAnimal(g, d[2]);
     else if (d[1] === 6) drawRowboat(g, d[2].x * 16, d[2].y * 16 + 2, d[2].dir, GT, false);
     else if (d[1] === 1) { const q = d[2], s = AT[ITEMS[q.id].icon][0]; g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(Math.round(q.x * 16 - 3), Math.round(q.y * 16), 6, 2); g.drawImage(s, Math.round(q.x * 16 - s.width / 2), Math.round(q.y * 16 - s.height - q.z * 10 + Math.sin(GT * 4 + q.x) * (q.vz ? 0 : 1))) }
     else { const f = d[2], s = treeSprite(f.o, 0, f.x, f.y), k = Math.min(1, f.t / .9), a = f.side * k * k * 1.45; g.save(); g.globalAlpha = f.t > .9 ? 1 - (f.t - .9) / .4 : 1; g.translate(f.x * 16 + 8, f.y * 16 + 16); g.rotate(a); g.drawImage(s, -s.width / 2, -s.height + 3); g.restore() }
@@ -591,7 +602,7 @@ function showTitle() {
   if (hasSave()) mk('Continue', () => { if (load()) startPlay(false); else newGame() });
   mk('New Farm', b => { if (hasSave() && !b.dataset.c) { b.dataset.c = 1; b.textContent = 'Tap again to erase your farm'; return } newGame() }, hasSave());
 }
-function newGame() { $('#title').classList.remove('on'); openCreator(lk => { const seed = ri(1, 1e9); genFarm(seed); World.soil = {}; storeMap('farm'); useMap('farm'); state = G.state = freshState(lk, seed); player = mkPlayer(state.px, state.py); look = buildCharacter(lk); drops = []; save(); startPlay(true) }) }
+function newGame() { $('#title').classList.remove('on'); openCreator(lk => { const seed = ri(1, 1e9); genFarm(seed); World.soil = {}; openForestPath(); storeMap('farm'); useMap('farm'); state = G.state = freshState(lk, seed); refreshForest(); player = mkPlayer(state.px, state.py); look = buildCharacter(lk); drops = []; save(); startPlay(true) }) }
 function startPlay(fresh) {
   mode = 'play'; paused = false; $('#title').classList.remove('on'); $('#hud').classList.add('on'); migrateCaves(); const newBench = ensureBench(); checkRecipes(!state.known); snapCam(); hudSig = ''; updateHUD();
   if (newBench && !fresh) benchWelcome();
@@ -611,7 +622,7 @@ function loop(t) {
 async function boot() {
   cv = $('#c'); ctx = cv.getContext('2d'); buf = mkc(10, 10); bx = buf.getContext('2d'); buf2 = mkc(10, 10); bx2 = buf2.getContext('2d'); light = mkc(10, 10); lx = light.getContext('2d');
   resize(); addEventListener('resize', resize);
-  await loadAtlas(); bakeTerrain(); foodIcons(); makeDecorIcons(); caveIcons(); craftIcons(); moreIcons(); genTown(); storeMap('town'); genJordan(); storeMap('jordan'); genSea(); storeMap('sea'); genSinai(); storeMap('sinai'); for (const k in ROOMS) { ROOMS[k].gen(); storeMap(k) } genFarm(4242); World.soil = {}; storeMap('farm'); useMap('farm'); initVillagers();
+  await loadAtlas(); bakeTerrain(); foodIcons(); makeDecorIcons(); caveIcons(); craftIcons(); moreIcons(); genTown(); storeMap('town'); genJordan(); storeMap('jordan'); genSea(); storeMap('sea'); genSinai(); storeMap('sinai'); genForest(); storeMap('forest'); for (const k in ROOMS) { ROOMS[k].gen(); storeMap(k) } genFarm(4242); World.soil = {}; storeMap('farm'); useMap('farm'); initVillagers();
   $('#loading').remove(); setupInput(); showTitle(); requestAnimationFrame(loop);
   try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { }) } catch (e) { }
   window.PL = { get state() { return state }, get player() { return player }, World, npcs, action, travel, addItem, newDay, save, load, findTarget, get drops() { return drops } };

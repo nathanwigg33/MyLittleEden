@@ -9,7 +9,7 @@ const OBJ = {
   stump: { tool: 'axe', hp: 3, solid: 1 }, sapling: { tool: 'axe', hp: 1, solid: 1 }, twig: { tool: 'axe', hp: 1, solid: 1 },
   rock: { tool: 'pick', hp: 3, solid: 1 }, boulder: { tool: 'pick', hp: 6, solid: 1 },
   weed: { tool: 'scythe', hp: 1, solid: 1 }, grass: { tool: 'scythe', hp: 1, solid: 0 },
-  wild: { solid: 1 }, bush: { solid: 1 }, tent: { solid: 1 }, part: { solid: 1 }, campfire: { solid: 1 }, sign: { solid: 1 }, crate: { solid: 1 }, bin: { solid: 1 }, cart: { solid: 1 }, bld: { solid: 1 }, forge: { solid: 1 }, dock: { solid: 0 }, bridge: { solid: 0 }, node: { tool: 'pick', hp: 3, solid: 1 }, decor: { solid: 1 }, ladder: { solid: 1 }, ladder_up: { solid: 1 }, minecart: { solid: 1 }, shell: { solid: 0 }, wreck: { solid: 1 }, lighthouse: { solid: 1 }, deck: { solid: 0 }, fboat: { solid: 1 }, mast: { solid: 1 }, helm: { solid: 1 }, coracle: { solid: 1 }, duck: { solid: 0 }, deco: { solid: 0 }, ifurn: { solid: 1 }, anvil: { solid: 1 }, torch: { solid: 1 }, barrel: { solid: 1 }, bench: { solid: 1 }, stairs_down: { solid: 1 }, stairs_up: { solid: 1 }, mcart: { solid: 1 }, rubble: { tool: 'pick', hp: 4, solid: 1 }, boards: { tool: 'axe', hp: 3, solid: 1 }, bridge_broken: { solid: 1 }, cbridge: {}, ford: {}, chasm: { solid: 1 }, rbridge: {}, cchest: { solid: 1 }, crystal: { solid: 1 }, oforge: { solid: 1 }, oanvil: { solid: 1 }, pillar: { solid: 1 }, ctorch: { solid: 1 }, bezstall: { solid: 1 }, bezcart: { solid: 1 }, mach: { solid: 1 }, chest2: { solid: 1 }, fwell: { solid: 1 }, fence: { tool: 'axe', hp: 1, solid: 1 }, sfence: { tool: 'pick', hp: 1, solid: 1 }, gate: { tool: 'axe', hp: 1, solid: 1 },
+  forage: { solid: 1 }, trough: { solid: 1 }, wild: { solid: 1 }, bush: { solid: 1 }, tent: { solid: 1 }, part: { solid: 1 }, campfire: { solid: 1 }, sign: { solid: 1 }, crate: { solid: 1 }, bin: { solid: 1 }, cart: { solid: 1 }, bld: { solid: 1 }, forge: { solid: 1 }, dock: { solid: 0 }, bridge: { solid: 0 }, node: { tool: 'pick', hp: 3, solid: 1 }, decor: { solid: 1 }, ladder: { solid: 1 }, ladder_up: { solid: 1 }, minecart: { solid: 1 }, shell: { solid: 0 }, wreck: { solid: 1 }, lighthouse: { solid: 1 }, deck: { solid: 0 }, fboat: { solid: 1 }, mast: { solid: 1 }, helm: { solid: 1 }, coracle: { solid: 1 }, duck: { solid: 0 }, deco: { solid: 0 }, ifurn: { solid: 1 }, anvil: { solid: 1 }, torch: { solid: 1 }, barrel: { solid: 1 }, bench: { solid: 1 }, stairs_down: { solid: 1 }, stairs_up: { solid: 1 }, mcart: { solid: 1 }, rubble: { tool: 'pick', hp: 4, solid: 1 }, boards: { tool: 'axe', hp: 3, solid: 1 }, bridge_broken: { solid: 1 }, cbridge: {}, ford: {}, chasm: { solid: 1 }, rbridge: {}, cchest: { solid: 1 }, crystal: { solid: 1 }, oforge: { solid: 1 }, oanvil: { solid: 1 }, pillar: { solid: 1 }, ctorch: { solid: 1 }, bezstall: { solid: 1 }, bezcart: { solid: 1 }, mach: { solid: 1 }, chest2: { solid: 1 }, fwell: { solid: 1 }, fence: { tool: 'axe', hp: 1, solid: 1 }, sfence: { tool: 'pick', hp: 1, solid: 1 }, gate: { tool: 'axe', hp: 1, solid: 1 },
 };
 const World = {
   ground: null, objs: null, seed: 1,
@@ -222,6 +222,8 @@ function drawObject(g, o, x, y, t) {
     case 'node': case 'ladder': case 'ladder_up': case 'minecart': drawMineObj(g, o, x, y, t); break;
     case 'stairs_down': case 'stairs_up': case 'mcart': case 'rubble': case 'boards': case 'bridge_broken': case 'cbridge': case 'ford': case 'chasm': case 'rbridge': case 'cchest': case 'crystal': case 'oforge': case 'oanvil': case 'pillar': case 'ctorch': drawCaveObj(g, o, x, y, t); break;
     case 'decor': drawDecor(g, o.k, x * 16 + 8, y * 16 + 15, t); break;
+    case 'forage': drawForage(g, o, x, y, t); break;
+    case 'trough': drawTrough(g, o, x, y); break;
     case 'dock': case 'bridge': case 'deck': break;
     case 'forge': shadow(7); spr(AT.campfire[0], 0); { const f = AT.fire[Math.floor(t * 10) % AT.fire.length]; g.drawImage(f, Math.round(cx - f.width / 2), Math.round(by - f.height - 5)); g.drawImage(f, Math.round(cx - f.width / 2) + 3, Math.round(by - f.height - 7)) } break;
     case 'barrel': shadow(6); spr(AT.barrel[0], 0); break;
@@ -241,7 +243,7 @@ function useMap(name) { const m = World.maps[name]; World.ground = m.ground; Wor
 function storeMap(name) { World.maps[name] = { ground: World.ground, objs: World.objs, soil: World.soil || {}, pave: World.pave } }
 
 // ---------- Bethlehem ----------
-const TOWN = { entry: { x: 1, y: 27 }, plaza: { x: 34, y: 28 } };
+const TOWN = { entry: { x: 1, y: 27 }, plaza: { x: 34, y: 28 }, forest: 44 };
 const BLD = { // sprite, width in tiles, depth in tiles (solid rows)
   synagogue: ['bld_synagogue', 6, 3], smithy: ['bld_smithy', 4, 2], inn: ['bld_inn', 5, 3], carpenter: ['bld_carpenter', 5, 2],
   houseA: ['bld_houseA', 4, 2], houseB: ['bld_houseB', 4, 2], houseC: ['bld_houseC', 4, 3], houseD: ['bld_houseD', 3, 2], houseE: ['bld_houseE', 3, 2], houseF: ['bld_houseF', 3, 2],
@@ -274,6 +276,7 @@ function genTown() {
   dirt(P.x, 27, 58, 28);                       // east street
   dirt(16, 17, 30, 25);                        // market square
   dirt(24, 0, 25, 17);                         // the road north to Mount Sinai
+  dirt(0, TOWN.forest, 15, TOWN.forest + 1); dirt(15, 35, 16, TOWN.forest + 1);   // west to Ephraim Woods
   // paved plaza
   for (let y = P.y - 7; y <= P.y + 7; y++) for (let x = P.x - 10; x <= P.x + 10; x++) if (inb(x, y) && Math.hypot((x - P.x) / 8, (y - P.y) / 5.2) < 1) { pv[idx(x, y)] = 1; g[idx(x, y)] = DIRT }
   // buildings (bottom-left cell) and the little paths to their doors
@@ -300,6 +303,7 @@ function genTown() {
     else if (R() < .12) o[i] = { t: 'deco', v: ri(0, 7) };
   }
   fillBorder(R);
+  placeRoadSign(4, TOWN.forest - 1, 'West: Ephraim Woods and Rachel’s ranch.');
   placeRoadSign(4, 26, 'Bethlehem — “house of bread”. Your farm is back down the road to the west.');
 }
 const FARM_SIGN = 'East: the road to Bethlehem. Follow it to the market, the blacksmith, the inn, the carpenter and the church.';

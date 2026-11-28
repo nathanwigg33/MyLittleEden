@@ -89,7 +89,7 @@ async function talkTo(n) {
   n.talking = false; n.wait = 1.5;
   if (v.id === 'peter') await peterGift();
   if (v.id === 'simeon') await simeonRelics();
-  if (v.shop && shopOpen(v.shop)) ({ market: openMarket, smithy: openSmithy, inn: openInn, carpenter: openCarpenter, tackle: openTackle, workshop: openWorkshop })[v.shop]();
+  if (v.shop && shopOpen(v.shop)) ({ market: openMarket, smithy: openSmithy, inn: openInn, carpenter: openCarpenter, tackle: openTackle, workshop: openWorkshop, ranch: openRanch })[v.shop]();
 }
 function drawVillager(g, n) {
   const fx = n.x * 16, fy = n.y * 16; g.fillStyle = 'rgba(30,20,10,.25)'; g.beginPath(); g.ellipse(Math.round(fx), Math.round(fy), 5, 2, 0, 0, 7); g.fill();

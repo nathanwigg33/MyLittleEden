@@ -51,6 +51,7 @@ function skillBreak(o, cx, cy) {   // called when anything is broken by a tool
   if (BREAK_XP[o.t]) gainXP('forage', BREAK_XP[o.t]);
   if ((o.t === 'stump' || o.t === 'twig') && Math.random() < lvl('forage') * .04) drop('wood', 1, cx, cy);
   if (o.t === 'weed' && Math.random() < lvl('forage') * .03) drop('fiber', 1, cx, cy);
+  if (o.t === 'grass' && hasAnimalHome() && Math.random() < .5) drop('hay', 1, cx, cy);
 }
 const treeWood = () => lvl('forage') >= 10 ? 3 : 0;
 
@@ -80,7 +81,8 @@ function skillOfItem(id) {
   if (CROPS[id]) return 'farm';
   if (id.startsWith('fish_')) return FISH[id.slice(5)] && !FISH[id.slice(5)].junk ? 'fish' : null;
   if (id.startsWith('ore_')) return 'mine';
-  if (/^(jar_|juice_|smoked_)/.test(id) || ['flour', 'honey', 'linen'].includes(id)) return 'craft';
+  if (/^(jar_|juice_|smoked_)/.test(id) || ['flour', 'honey', 'linen', 'cheese', 'gcheese', 'woolcloth'].includes(id)) return 'craft';
+  if (['egg', 'egg_l', 'milk', 'milk_l', 'gmilk', 'gmilk_l', 'wool', 'truffle'].includes(id)) return 'farm';
   const r = RECIPES.find(q => q.id === id); if (r && r.cat === 'food' && r.sub !== 'Supplies') return 'craft';
   return null;
 }

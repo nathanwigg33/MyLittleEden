@@ -111,6 +111,31 @@ E['glint'] = strip(A + 'Elements/VFX/Glint/spr_deco_glint_01_strip6.png', 6)
 E['fence_h'] = trim(tile(39, 2)); E['fence_post'] = trim(tile(41, 3)); E['fence_v'] = trim(tile(40, 3))
 for k, f in [('chicken', 'chicken_01'), ('bird', 'bird_01'), ('duck', 'duck_01')]:
     E['an_'+k] = trimset(strip(A + f'Elements/Animals/spr_deco_{f}_strip4.png', 4))
+# farm animals (the pack's idle loops); the goat is the sheep in brown with horns
+for k, f in [('cow', 'cow'), ('pig', 'pig_01'), ('sheep', 'sheep_01')]:
+    E['an_'+k] = strip(A + f'Elements/Animals/spr_deco_{f}_strip4.png', 4)
+def goatify(im):
+    im = im.copy(); px = im.load(); w, h = im.size
+    MAP = {(255, 255, 255): (214, 168, 116), (192, 203, 220): (176, 128, 82), (139, 155, 180): (128, 86, 54), (90, 105, 136): (104, 70, 48), (58, 68, 102): (72, 48, 34)}
+    face = [(x, y) for y in range(h) for x in range(w) if px[x, y][3] and px[x, y][:3] in ((90, 105, 136), (58, 68, 102)) and x < 13 and y < 20]
+    for y in range(h):
+        for x in range(w):
+            q = px[x, y]
+            if q[3] and q[:3] in MAP: px[x, y] = MAP[q[:3]] + (q[3],)
+    if face:
+        x0, y0 = min(face, key=lambda q: (q[1], q[0]))
+        ol, hn, hl = (38, 43, 68, 255), (236, 226, 196, 255), (255, 250, 230, 255)
+        for (dx, dy, c) in [(0, -1, hn), (-1, -2, hn), (-1, -3, hl), (0, -4, hn), (1, -1, ol), (0, -2, ol), (-2, -2, ol), (-2, -3, ol), (0, -3, ol), (-1, -4, ol), (1, -4, ol), (0, -5, ol), (2, -1, hn), (3, -2, hn), (3, -3, hl), (2, -2, ol), (4, -2, ol), (4, -3, ol), (3, -4, ol), (2, -3, ol)]:
+            X, Y = x0 + dx, y0 + dy
+            if 0 <= X < w and 0 <= Y < h and (c != ol or px[X, Y][3] == 0): px[X, Y] = c
+        # a little beard
+        bx, by = max(face, key=lambda q: (q[1], -q[0]))
+        for (dx, dy) in [(0, 1), (0, 2)]:
+            if 0 <= by + dy < h: px[bx + dx, by + dy] = (236, 226, 196, 255)
+    return im
+E['an_goat'] = [goatify(f) for f in E['an_sheep']]
+import forest_icons as FI
+for k in FI.ICONS: E['fi_' + k] = FI.icon(k)
 
 # ---------- tent (drawn for this game: woven goat-hair tent, Bethlehem style) ----------
 def draw_tent():

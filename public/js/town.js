@@ -139,8 +139,8 @@ function renderInn() {
 // ---------- the carpenter ----------
 const CARP = [
   { id: 'farmhouse', n: 'Farmhouse', d: 'Replace your tent with a cozy wooden house. Sleeping there gives +30 max energy.', money: 8000, wood: 300, stone: 100 },
-  { id: 'coop', n: 'Chicken Coop', d: 'A home for chickens, west of your tent. Chickens are coming soon.', money: 4000, wood: 300, stone: 100 },
-  { id: 'barn', n: 'Barn', d: 'A home for goats, sheep and cattle, east of your tent. Animals are coming soon.', money: 6000, wood: 350, stone: 150 },
+  { id: 'coop', n: 'Chicken Coop', d: 'A home for up to 4 chickens, west of your tent. Buy chickens from Rachel at her ranch in Ephraim Woods.', money: 4000, wood: 300, stone: 100 },
+  { id: 'barn', n: 'Barn', d: 'A home for up to 4 cows, goats, sheep or pigs, east of your tent. Rachel sells them at her ranch in Ephraim Woods.', money: 6000, wood: 350, stone: 150 },
 ];
 // things Joseph makes that you carry home and place yourself
 const CARP_ITEMS = [{ id: 'farmwell', d: 'Place it anywhere on your farm and fill your watering can right there. Buy as many as you like.', money: 1000, wood: 20, stone: 75 }];
@@ -178,6 +178,7 @@ function farmBuild(id) {
   if (id === 'farmhouse') { clear(T.x - 1, T.y - 1, T.x + 1, T.y); placeBld(T.x - 1, T.y, 'farmhouse') }
   if (id === 'coop') { clear(T.x - 10, T.y - 1, T.x - 7, T.y + 3); placeBld(T.x - 9, T.y + 1, 'coop') }
   if (id === 'barn') { clear(T.x + 5, T.y - 2, T.x + 11, T.y + 3); placeBld(T.x + 6, T.y + 1, 'barn') }
+  if (id === 'coop' || id === 'barn') ensureTroughs();
   useMap(prev);
 }
 const VERSES = [['The LORD is my shepherd; I shall not want.', 'Psalm 23:1'], ['Whatsoever a man soweth, that shall he also reap.', 'Galatians 6:7'], ['He that tilleth his land shall have plenty of bread.', 'Proverbs 12:11'], ['While the earth remaineth, seedtime and harvest… shall not cease.', 'Genesis 8:22'], ['Consider the lilies of the field, how they grow; they toil not, neither do they spin.', 'Matthew 6:28'], ['I have planted, Apollos watered; but God gave the increase.', '1 Corinthians 3:6'], ['Come unto me, all ye that labour and are heavy laden, and I will give you rest.', 'Matthew 11:28']];

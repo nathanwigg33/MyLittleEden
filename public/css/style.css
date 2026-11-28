@@ -329,3 +329,7 @@ button{font:inherit;cursor:pointer}
 .lu-card img{width:48px;height:48px;image-rendering:pixelated}.lu-t{font-size:22px;font-weight:800;color:var(--c);margin:4px 0 6px}
 .lu-card ul{text-align:left;margin:0 0 8px;padding-left:18px;font-size:14px;color:#4a3420}.lu-card li{margin:2px 0}.lu-card li.lu-new{font-weight:800;color:#3f7a2a}
 @keyframes luPop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+
+.hearts{color:#e83a5a;font-size:13px;letter-spacing:1px}.hearts span{color:#d8c8b0}
+.buyani{text-align:center;padding:10px 6px}.buyani img{width:72px;height:72px;image-rendering:pixelated}.buyani p{margin:6px 0 8px;font-weight:700}
+.buyani input{font:inherit;font-size:18px;padding:8px 12px;border-radius:10px;border:2px solid #c8a878;background:#fffaf0;width:70%;text-align:center}

@@ -534,10 +534,10 @@ function renderMapArt(which) {
 function mapTab(b, which) {
   if (World.cur === 'mine' && (!which || which === 'cave')) { caveMapTab(b); return }
   const here = isInside() ? 'town' : World.cur === 'mine' ? 'sinai' : World.cur; which = which || mapView || here; mapView = which;
-  b.innerHTML = `<div class="mapbtns"><button class="btn ${which === 'farm' ? '' : 'alt'}" data-mv="farm">${esc(state.look.farm || 'Your farm')}</button><button class="btn ${which === 'town' ? '' : 'alt'}" data-mv="town">Bethlehem</button><button class="btn ${which === 'jordan' ? '' : 'alt'}" data-mv="jordan">Jordan</button><button class="btn ${which === 'sea' ? '' : 'alt'}" data-mv="sea">Sea</button><button class="btn ${which === 'sinai' ? '' : 'alt'}" data-mv="sinai">Sinai</button><button class="btn alt mz" id="mZoom">${mapZoom ? '－' : '＋'}</button></div>
+  b.innerHTML = `<div class="mapbtns"><button class="btn ${which === 'farm' ? '' : 'alt'}" data-mv="farm">${esc(state.look.farm || 'Your farm')}</button><button class="btn ${which === 'town' ? '' : 'alt'}" data-mv="town">Bethlehem</button><button class="btn ${which === 'jordan' ? '' : 'alt'}" data-mv="jordan">Jordan</button><button class="btn ${which === 'sea' ? '' : 'alt'}" data-mv="sea">Sea</button><button class="btn ${which === 'sinai' ? '' : 'alt'}" data-mv="sinai">Sinai</button><button class="btn ${which === 'forest' ? '' : 'alt'}" data-mv="forest">Woods</button><button class="btn alt mz" id="mZoom">${mapZoom ? '－' : '＋'}</button></div>
     <div class="mapwrap"><div class="mapinner ${mapZoom ? 'zoom' : ''}"></div></div>
     <div class="mapkey"><span><i class="kd you"></i>You</span><span><i class="kd open"></i>Open now</span><span><i class="kd shut"></i>Closed</span></div>
-    <p class="muted" style="margin:4px 2px 0">${which === here ? '' : 'You aren’t in this area right now. '}${which === 'farm' ? 'The road on the right leads to Bethlehem.' : which === 'jordan' ? 'River fish in the Jordan, shore fish from the beach and dock. Row the boat south to reach the open sea.' : which === 'sinai' ? 'Follow the road up the mountainside to the mine. The deeper you go, the better the ore.' : which === 'sea' ? 'Light water is offshore fishing. The dark water is the deep sea, where the biggest fish live (you need a Sturdy Rod there).' : 'The road on the left leads home to your farm, and the road south goes to the Jordan. Mount Sinai isn’t open yet.'}</p>`;
+    <p class="muted" style="margin:4px 2px 0">${which === here ? '' : 'You aren’t in this area right now. '}${which === 'farm' ? 'The road on the right leads to Bethlehem. The trail south leads to Ephraim Woods.' : which === 'forest' ? 'Trees here grow back overnight, and new things to forage appear every morning. Rachel’s ranch sells animals and everything they need.' : which === 'jordan' ? 'River fish in the Jordan, shore fish from the beach and dock. Row the boat south to reach the open sea.' : which === 'sinai' ? 'Follow the road up the mountainside to the mine. The deeper you go, the better the ore.' : which === 'sea' ? 'Light water is offshore fishing. The dark water is the deep sea, where the biggest fish live (you need a Sturdy Rod there).' : 'The road on the left leads home to your farm, and the road south goes to the Jordan. Mount Sinai isn’t open yet.'}</p>`;
   if (World.cur === 'mine') b.querySelector('.mapbtns').insertAdjacentHTML('afterbegin', '<button class="btn alt" data-mv="cave">Caverns</button>');
   b.querySelectorAll('[data-mv]').forEach(el => el.onclick = () => { sfx.tap(); mapTab(b, el.dataset.mv) });
   $('#mZoom').onclick = () => { sfx.tap(); mapZoom = !mapZoom; mapTab(b, which) };
@@ -549,12 +549,15 @@ function mapTab(b, which) {
     const T = World.maps.town;
     const names = { synagogue: ['⛪', 'Church'], smithy: ['⚒️', 'Blacksmith', 'smithy'], inn: ['🍞', 'Inn', 'inn'], carpenter: ['🪚', 'Carpenter', 'carpenter'], stall_blue: ['🧺', 'Market', 'market'], well: ['💧', 'Well'] };
     for (let i = 0; i < W * H; i++) { const o = T.objs[i]; if (o && o.t === 'bld' && names[o.k]) { const x = i % W, y = (i / W) | 0, [ic, n, shop] = names[o.k], sp = AT[BLD[o.k][0]][0]; lab(`${shop ? status(shop) : ''}${ic} ${n}`, x + BLD[o.k][1] / 2, y + 1 - sp.height / 16 - .2) } }
-    lab('↑ Mount Sinai', 24.5, 2.2, 'road'); lab('↓ The Jordan', 34.5, H - .4, 'road'); lab('← Your farm', .4, 26.4, 'road left');
+    lab('↑ Mount Sinai', 24.5, 2.2, 'road'); lab('↓ The Jordan', 34.5, H - .4, 'road'); lab('← Your farm', .4, 26.4, 'road left'); lab('← Ephraim Woods', .4, TOWN.forest - .6, 'road left');
   } else if (which === 'jordan') {
     lab('↑ Bethlehem', 34.5, 2.6, 'road'); lab('🌊 Jordan River', 26, 9.6); lab('Creek', 57, 9.8, 'sm'); lab('🐟 Galilee Bay', 50, 48);
     lab('⚓ Dock', 30.5, 46.6); lab('↓ Open sea', 34, H - .4, 'road'); lab('🏠 Peter’s hut', JORDAN.hut[0], JORDAN.hut[1] - 3.4, 'sm');
   } else if (which === 'sinai') {
     lab('🔥 Mount Sinai', 32.5, 7.6); lab('⛏️ Sinai Caverns', 33, 9.4, 'sm'); lab('Bezalel’s camp', 40.5, 30.4, 'sm'); lab('🌴 Oasis', 15.5, 35.6, 'sm'); lab('↓ Bethlehem', 31.5, H - .4, 'road');
+  } else if (which === 'forest') {
+    lab('↑ Your farm', FOREST.north[0] + 1, 2.2, 'road'); lab('Bethlehem →', W - .4, 29.4, 'road right'); lab(`🐑 Rachel’s Ranch ${status('ranch')}`, 15.5, 21.6); lab('🐟 Pond', FOREST.pond[0], FOREST.pond[1] + .5, 'sm');
+    lab('🍄 Foraging', 44, 11, 'sm');
   } else if (which === 'sea') {
     lab('↑ Galilee Bay', 34, 2.4, 'road'); lab('🐟 Offshore', 31, 14, 'sm'); lab('🌊 The Deep Sea', 33, 33); lab('🏝️ Gull Island', 14, 7.8); lab('🏝️ Cove Island', 49, 2.8); lab('Lagoon', 50, 13.4, 'sm'); lab('Lighthouse', 51, 38.4, 'sm');
   } else {
@@ -565,6 +568,7 @@ function mapTab(b, which) {
       if (F.ground[i] === WATER && x > 3 && y > 3 && x < W - 3 && y < H - 3) { wx += x; wy += y; wn++ } }
     lab(`${home[0]} ${home[1]}`, Tn.x + .5, Tn.y - 1.6); if (wn) lab('🐟 Pond', wx / wn + .5, wy / wn + .5, 'sm');
     lab('Bethlehem →', W - .4, World.EXIT.y - .6, 'road right');
+    lab('↓ Ephraim Woods', FOREST.north[0] + 1, H - .6, 'road');
   }
   const B = boat(); if (B.map === which && !state.inBoat) lab('⛵ Your boat', B.x, B.y - .7, 'sm');
   if (which === here) {
