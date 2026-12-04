@@ -145,10 +145,11 @@ const RECIPES = [
 ];
 // "any fish" and "any crop": uses whichever you have the most of, cheapest first
 const GROUPS = { any_fish: { n: 'any fish', icon: 'fish_carp', ok: FISH_OK }, any_crop: { n: 'any crop', icon: 'item_wheat', ok: id => !!CROPS[id] } };
-const haveN = id => GROUPS[id] ? state.inv.reduce((a, s) => a + (s && GROUPS[id].ok(s.id) ? s.n : 0), 0) : count(id);
+const haveN = id => { if (!GROUPS[id]) return count(id); syncFish(); return state.inv.reduce((a, s) => a + (s && !s.fish && GROUPS[id].ok(s.id) ? s.n : 0), 0) + fishKinds().reduce((a, k) => a + (GROUPS[id].ok(k) ? state.fish[k] : 0), 0) };
 function takeN(id, n) {
   if (!GROUPS[id]) { takeItem(id, n); return }
-  const slots = state.inv.map((s, i) => [s, i]).filter(([s]) => s && GROUPS[id].ok(s.id)).sort((a, b) => (ITEMS[a[0].id].price || 0) - (ITEMS[b[0].id].price || 0));
+  syncFish(); for (const k of fishKinds().filter(GROUPS[id].ok).sort((a, b) => ITEMS[a].price - ITEMS[b].price)) { if (n <= 0) return; n = n - Math.min(n, state.fish[k]) + takeFish(k, Math.min(n, state.fish[k])) }
+  const slots = state.inv.map((s, i) => [s, i]).filter(([s]) => s && !s.fish && GROUPS[id].ok(s.id)).sort((a, b) => (ITEMS[a[0].id].price || 0) - (ITEMS[b[0].id].price || 0));
   for (const [s, i] of slots) { if (n <= 0) break; const k = Math.min(n, s.n); s.n -= k; n -= k; if (s.n <= 0) state.inv[i] = null }
 }
 const ingName = id => GROUPS[id] ? GROUPS[id].n : ITEMS[id].n.toLowerCase();
@@ -234,7 +235,9 @@ function doCraft(id, times) {
 }
 
 // ================= placing and using crafted things =================
-const emptyCell = (x, y, me) => inb(x, y) && World.ground[idx(x, y)] !== WATER && !World.objs[idx(x, y)] && !World.soil[idx(x, y)] && !(me && Math.floor(player.x) === x && Math.floor(player.y) === y);
+const emptyCell = (x, y, me) => inb(x, y) && World.ground[idx(x, y)] !== WATER && !World.objs[idx(x, y)] && !World.soil[idx(x, y)] && !(me && onPlayer(x, y));
+// does the player's body overlap this tile? (the same box used for walking)
+const onPlayer = (x, y) => player.x + .28 > x && player.x - .28 < x + 1 && player.y + .2 > y && player.y - .15 < y + 1;
 function useCraftItem(slot) {
   const s = state.inv[slot], it = ITEMS[s.id], used = () => { s.n--; if (s.n <= 0) state.inv[slot] = null; updateHUD(); save() };
   if (it.rope) {

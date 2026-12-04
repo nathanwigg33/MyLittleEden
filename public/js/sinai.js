@@ -218,7 +218,7 @@ function placeDecor(slot) {
   const it = state.inv[slot], k = ITEMS[it.id].place;
   if (World.cur !== 'farm') { toast('Decorations can be placed on your farm.'); sfx.no(); return }
   const [x, y] = facingCell(); const i = idx(x, y);
-  if (!inb(x, y) || World.ground[i] === WATER || World.objs[i] || World.soil[i] || (Math.floor(player.x) === x && Math.floor(player.y) === y)) { toast('Face an empty spot to place it.'); sfx.no(); return }
+  if (!inb(x, y) || World.ground[i] === WATER || World.objs[i] || World.soil[i] || onPlayer(x, y)) { toast(onPlayer(x, y) ? 'Step back a little to place it.' : 'Face an empty spot to place it.'); sfx.no(); return }
   const o = { t: 'decor', k }; if (k === 'sign') o.text = signText('');
   World.place(x, y, o); it.n--; if (it.n <= 0) state.inv[slot] = null; sfx.plant(); chips(x + .5, y + .5, '#d4ccbe', 6); updateHUD(); save();
 }

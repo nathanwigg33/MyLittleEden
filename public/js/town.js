@@ -81,14 +81,16 @@ function renderMarket() {
         <div class="sb">${owned ? '<span class="pr">Owned</span>' : next ? `<span class="pr">₪ ${B.price.toLocaleString()}</span><button class="btn" data-bag="${k}" ${state.money < B.price ? 'disabled' : ''}>Buy</button>` : `<span class="pr">₪ ${B.price.toLocaleString()}</span>`}</div></div>`;
     });
   } else {
-    const rows = state.inv.map((s, i) => [s, i]).filter(([s]) => s && ITEMS[s.id].price && !ITEMS[s.id].tool);
-    if (!rows.length) h += '<p class="muted">Nothing to sell. Tobiah buys crops, wood, stone and fiber at the same price as your shipping bin, but pays right away.</p>';
+    const rows = state.inv.map((s, i) => [s, i]).filter(([s]) => s && !s.fish && ITEMS[s.id].price && !ITEMS[s.id].tool);
+    if (fishKinds().length) h += `<div class="h3 csub">Your fish</div>` + fishListHTML(k => `<button class="btn alt" data-sellfish="${k}" data-n="1">Sell 1</button><button class="btn" data-sellfish="${k}" data-n="999">All ₪${ITEMS[k].price * state.fish[k]}</button>`) + (rows.length ? `<div class="h3 csub">Everything else</div>` : '');
+    if (!rows.length && !fishKinds().length) h += '<p class="muted">Nothing to sell. Tobiah buys crops, wood, stone and fiber at the same price as your shipping bin, but pays right away.</p>';
     for (const [s, i] of rows) h += `<div class="shoprow"><img src="${iconURL(ITEMS[s.id].icon)}"><div class="si"><b>${ITEMS[s.id].n} ×${s.n}</b><div class="muted">₪ ${ITEMS[s.id].price} each</div></div><div class="sb"><button class="btn alt" data-sell="${i}" data-n="1">Sell 1</button><button class="btn" data-sell="${i}" data-n="999">All ₪${ITEMS[s.id].price * s.n}</button></div></div>`;
   }
   b.innerHTML = h;
   b.querySelectorAll('.stab').forEach(el => el.onclick = () => { marketTab = el.dataset.tab; sfx.tap(); renderMarket() });
   b.querySelectorAll('[data-bag]').forEach(el => el.onclick = () => buyBag(+el.dataset.bag));
   b.querySelectorAll('[data-buy]').forEach(el => el.onclick = () => { const k = el.dataset.buy, n = +el.dataset.n; if (!seedForSale(k)) return; const cost = seedPrice(k) * n; if (state.money < cost) return; if (addItem('seed_' + k, n)) { toast('Your bag is full.'); return } state.money -= cost; sfx.pick(); renderMarket() });
+  b.querySelectorAll('[data-sellfish]').forEach(el => el.onclick = () => { if (sellFishNow(el.dataset.sellfish, +el.dataset.n)) { tone(988, .06, 'square', .025); tone(1318, .08, 'square', .02, .06) } renderMarket() });
   b.querySelectorAll('[data-sell]').forEach(el => el.onclick = () => { const i = +el.dataset.sell, s = state.inv[i]; if (!s) return; const n = Math.min(+el.dataset.n, s.n); state.money += n * ITEMS[s.id].price; state.stats.earned = (state.stats.earned || 0) + n * ITEMS[s.id].price; s.n -= n; if (s.n <= 0) state.inv[i] = null; tone(988, .06, 'square', .025); tone(1318, .08, 'square', .02, .06); renderMarket() });
 }
 function openSmithy() { if (!shopOpen('smithy')) { say(closedMsg('smithy')); return } openShopModal("Jesse’s Forge", renderSmithy) }
@@ -128,7 +130,7 @@ function renderSmithy() {
     sfx.rock(); setTimeout(() => sfx.splash(), 200); setTimeout(() => { sfx.pick(); toast(`Jesse smelted ${n} ${ITEMS[bar].n.toLowerCase()}${n > 1 ? 's' : ''}!`) }, 420); renderSmithy(); updateHUD(); save();
   });
 }
-function takeItem(id, n) { for (let i = 0; i < state.inv.length && n > 0; i++) { const s = state.inv[i]; if (s && s.id === id) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (s.n <= 0) state.inv[i] = null } } }
+function takeItem(id, n) { if (isFishId(id)) { takeFish(id, n); return } for (let i = 0; i < state.inv.length && n > 0; i++) { const s = state.inv[i]; if (s && s.id === id) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (s.n <= 0) state.inv[i] = null } } }
 function openInn() { if (!shopOpen('inn')) { say(closedMsg('inn')); return } openShopModal("Miriam’s Inn", renderInn) }
 function renderInn() {
   const b = $('#binM .mbody'); let h = `<div class="binhead"><span>Hot food</span>${money()}</div><p class="muted" style="margin:2px 0 8px">Buy food here and eat it whenever you need energy: select it on your toolbar and press the action button.</p>`;

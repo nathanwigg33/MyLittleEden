@@ -31,15 +31,16 @@ const fmtTime = m => { m = m % 1440; let h = Math.floor(m / 60), mm = m % 60, am
 // stacks hold up to 99; whatever doesn't fit in your bag lands on the ground beside you (unless keep is set)
 const STACK = 99;
 function addItem(id, n, keep) {
+  if (isFishId(id)) return addFish(id, n, keep);
   const tool = ITEMS[id] && ITEMS[id].tool;
   if (!tool) for (const s of state.inv) if (s && s.id === id && s.n < STACK) { const k = Math.min(n, STACK - s.n); s.n += k; n -= k; if (!n) return 0 }
   while (n > 0) { const i = state.inv.indexOf(null); if (i < 0) break; const k = tool ? 1 : Math.min(n, STACK); state.inv[i] = { id, n: k }; n -= k }
   if (n > 0 && !keep) { for (let k = 0; k < Math.min(n, 20); k++) drop(id, 1, player.x, player.y + .4); if (n > 20) state.chest.push({ id, n: n - 20 }); bagFullToast(); return 0 }
   return n;
 }
-const canTake = id => state.inv.includes(null) || (!ITEMS[id].tool && state.inv.some(s => s && s.id === id && s.n < STACK));
+const canTake = id => isFishId(id) ? fishRoom() : state.inv.includes(null) || (!ITEMS[id].tool && state.inv.some(s => s && s.id === id && s.n < STACK));
 let bagFullT = 0; function bagFullToast() { if (performance.now() - bagFullT > 4000) { bagFullT = performance.now(); toast('Your bag is full!'); sfx.no() } }
-function count(id) { return state.inv.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0) }
+function count(id) { if (isFishId(id)) return fishCount(id); return state.inv.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0) }
 const selItem = () => state.inv[state.sel];
 
 // ---------- notifications (Stardew-style item pop-ups) ----------
@@ -271,6 +272,7 @@ async function travel(map, x, y, dir) {
 function b64e(u) { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s) }
 function b64d(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u }
 function save() {
+  if (state) syncFish();
   if (!state) return; state.px = player.x; state.py = player.y; state.map = World.cur; const F = World.maps.farm;
   const o = []; F.objs.forEach((q, i) => { if (q) { const c = Object.assign({}, q); delete c.shake; o.push([i, c]) } });
   try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, st: state, g: b64e(F.ground), o, soil: F.soil, w: W, h: H, drops: drops.map(d => [d.id, d.x, d.y]) })) } catch (e) { console.warn(e) }
@@ -294,12 +296,13 @@ function load() {
 
 // ---------- HUD ----------
 function renderHotbar() {
-  const hb = $('#hotbar'); if (hb.children.length !== HOTBAR) { hb.innerHTML = ''; for (let i = 0; i < HOTBAR; i++) { const s = document.createElement('div'); s.className = 'slot'; s.dataset.i = i; s.innerHTML = '<img><span class="n"></span><span class="wb"><i></i></span>'; s.addEventListener('pointerdown', e => { e.stopPropagation(); ensureAudio(); state.sel = i; sfx.tap(); renderHotbar() }); hb.appendChild(s) } }
-  [...hb.children].forEach((el, i) => { const s = state.inv[i]; el.classList.toggle('sel', i === state.sel); const img = el.querySelector('img'); if (s) { img.src = iconURL(ITEMS[s.id].icon); img.style.visibility = 'visible' } else img.style.visibility = 'hidden'; el.querySelector('.n').textContent = s && s.n > 1 ? s.n : ''; const wb = el.querySelector('.wb'); wb.style.display = s && s.id === 'can' ? 'block' : 'none'; if (s && s.id === 'can') wb.firstChild.style.width = (state.can / canMax() * 100) + '%' });
+  const hb = $('#hotbar'); if (hb.children.length !== HOTBAR) { hb.innerHTML = ''; for (let i = 0; i < HOTBAR; i++) { const s = document.createElement('div'); s.className = 'slot'; s.dataset.i = i; s.innerHTML = '<img><span class="n"></span><span class="wb"><i></i></span>'; s.addEventListener('pointerdown', e => { e.stopPropagation(); ensureAudio(); const again = state.sel === i && state.inv[i] && state.inv[i].fish; state.sel = i; sfx.tap(); renderHotbar(); if (again) openFishPicker() }); hb.appendChild(s) } }
+  [...hb.children].forEach((el, i) => { const s = state.inv[i]; el.classList.toggle('sel', i === state.sel); const img = el.querySelector('img'); if (s) { img.src = iconURL(ITEMS[s.id].icon); img.style.visibility = 'visible' } else img.style.visibility = 'hidden'; el.querySelector('.n').textContent = s && s.n > 1 ? s.n : ''; el.classList.toggle('fishmore', !!(s && s.fish && fishKinds().length > 1)); const wb = el.querySelector('.wb'); wb.style.display = s && s.id === 'can' ? 'block' : 'none'; if (s && s.id === 'can') wb.firstChild.style.width = (state.can / canMax() * 100) + '%' });
   const s = selItem(); $('#btnA img').src = s ? iconURL(ITEMS[s.id].icon) : ''; $('#btnA img').style.visibility = s ? 'visible' : 'hidden';
 }
 let hudSig = '';
 function updateHUD() {
+  syncFish();
   const sig = [state.can, state.time, state.money, state.day, Math.round(state.energy), state.sel, JSON.stringify(state.inv.slice(0, HOTBAR))].join('|');
   $('#btnA').classList.toggle('talk', !!(interactTarget() || villagerNear() || (!state.inBoat && boat().map === World.cur && Math.hypot(boat().x - player.x, boat().y - player.y) < 2.6)));
   if (sig === hudSig) return; hudSig = sig;
@@ -318,9 +321,10 @@ function renderMenu(tab) {
   const b = $('#menu .mbody');
   if (tab === 'bag') {
     let h = '<div class="grid">'; state.inv.forEach((s, i) => { h += `<div class="slot ${i === bagSel ? 'pick' : ''} ${i < HOTBAR ? 'hb' : ''}" data-i="${i}">${s ? `<img src="${iconURL(ITEMS[s.id].icon)}"><span class="n">${s.n > 1 ? s.n : ''}</span>` : ''}</div>` }); h += '</div>';
-    const s = bagSel !== null && state.inv[bagSel]; h += s ? `<div class="detail"><img src="${iconURL(ITEMS[s.id].icon)}"><div><b>${ITEMS[s.id].n}</b><div class="muted">${ITEMS[s.id].d}</div></div></div>` : '<p class="muted">Tap an item to see it. Tap a second slot to swap them. The top row is your toolbar.</p>';
+    const s = bagSel !== null && state.inv[bagSel]; if (s && s.fish) h += `<div class="muted" style="margin:8px 2px 4px">All your fish share this slot. Hold the kind you want to use or give.</div>` + fishListHTML(k => fishRef && fishRef.id === k ? '<span class="pr">Holding</span>' : `<button class="btn" data-hold="${k}">Hold</button>`); else h += s ? `<div class="detail"><img src="${iconURL(ITEMS[s.id].icon)}"><div><b>${ITEMS[s.id].n}</b><div class="muted">${ITEMS[s.id].d}</div></div></div>` : '<p class="muted">Tap an item to see it. Tap a second slot to swap them. The top row is your toolbar.</p>';
     b.innerHTML = h;
     b.querySelectorAll('[data-i]').forEach(el => el.onclick = () => { const i = +el.dataset.i; sfx.tap(); if (bagSel === null || bagSel === i) { bagSel = bagSel === i ? null : i } else { const t = state.inv[i]; state.inv[i] = state.inv[bagSel]; state.inv[bagSel] = t; bagSel = null } renderMenu('bag') });
+    b.querySelectorAll('[data-hold]').forEach(el => el.onclick = () => { holdFish(el.dataset.hold); sfx.tap(); renderMenu('bag') });
   } else if (tab === 'people') { peopleTab(b);
   } else if (tab === 'skills') { skillsTab(b);
   } else if (tab === 'book') { collectionTab(b);
@@ -350,6 +354,7 @@ function openChest(r) {
 // move a whole stack from one list to another, joining a matching stack if there is one
 function moveStack(from, i, to) {
   const s = from[i]; if (!s) return false;
+  if (to === state.inv && isFishId(s.id)) { if (!fishRoom()) return false; addFish(s.id, s.n); from[i] = null; return true }
   let moved = false;   // top up matching stacks (up to 99), then use an empty slot for the rest
   if (!ITEMS[s.id].tool) for (const m of to) if (m && m.id === s.id && m.n < STACK) { const k = Math.min(s.n, STACK - m.n); m.n += k; s.n -= k; moved = true; if (!s.n) { from[i] = null; return true } }
   const e = to.indexOf(null); if (e < 0) return moved; to[e] = s; from[i] = null; return true;
@@ -378,10 +383,12 @@ function renderBin() {
   state.inv.forEach((s, i) => { const ok = s && ITEMS[s.id].price; h += `<div class="slot ${i === binSel ? 'pick' : ''} ${s && !ok ? 'dim' : ''}" data-i="${i}">${s ? `<img src="${iconURL(ITEMS[s.id].icon)}"><span class="n">${s.n > 1 ? s.n : ''}</span>` : ''}</div>` });
   h += '</div>';
   const s = binSel !== null && state.inv[binSel];
-  h += s ? `<div class="detail"><img src="${iconURL(ITEMS[s.id].icon)}"><div style="flex:1"><b>${ITEMS[s.id].n} ×${s.n}</b><div class="muted">Sells for ₪ ${ITEMS[s.id].price} each</div></div><button class="btn alt" id="ship1">Ship 1</button><button class="btn" id="shipAll">Ship all</button></div>` : '<p class="muted">Tap an item in your bag to put it in the bin. Tools can\'t be sold.</p>';
+  if (s && s.fish) h += `<div class="h3 csub">Your fish</div>` + fishListHTML(k => `<button class="btn alt" data-shipf="${k}" data-n="1">Ship 1</button><button class="btn" data-shipf="${k}" data-n="999">All</button>`);
+  else h += s ? `<div class="detail"><img src="${iconURL(ITEMS[s.id].icon)}"><div style="flex:1"><b>${ITEMS[s.id].n} ×${s.n}</b><div class="muted">Sells for ₪ ${ITEMS[s.id].price} each</div></div><button class="btn alt" id="ship1">Ship 1</button><button class="btn" id="shipAll">Ship all</button></div>` : '<p class="muted">Tap an item in your bag to put it in the bin. Tools can\'t be sold.</p>';
   b.innerHTML = h;
   b.querySelectorAll('[data-b]').forEach(el => el.onclick = () => { const q = state.bin[+el.dataset.b]; const left = addItem(q.id, q.n); if (left) { q.n = left; toast('Your bag is full.') } else state.bin.splice(+el.dataset.b, 1); sfx.tap(); renderBin() });
   b.querySelectorAll('[data-i]').forEach(el => el.onclick = () => { const i = +el.dataset.i, q = state.inv[i]; if (!q) return; if (!ITEMS[q.id].price) { toast("You can't sell your tools."); sfx.no(); return } binSel = i; sfx.tap(); renderBin() });
+  b.querySelectorAll('[data-shipf]').forEach(el => el.onclick = () => { shipFish(el.dataset.shipf, +el.dataset.n); if (!fishRef) binSel = null; renderBin() });
   const s1 = $('#ship1'), sa = $('#shipAll'); if (s1) s1.onclick = () => shipFromSlot(binSel, 1); if (sa) sa.onclick = () => shipFromSlot(binSel, 999);
 }
 
@@ -449,7 +456,9 @@ function update(dt) {
   } else if (mx || my) {
     const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l }
     const sp = 4.2 * (World.ground[idx(Math.floor(player.x), Math.floor(player.y))] === DIRT ? 1.05 : 1);
-    const r = .28, col = (x, y) => World.blocks(x - r, y - .15) || World.blocks(x + r, y - .15) || World.blocks(x - r, y + .2) || World.blocks(x + r, y + .2);
+    const r = .28, pts = (x, y) => [[x - r, y - .15], [x + r, y - .15], [x - r, y + .2], [x + r, y + .2]], key = ([x, y]) => Math.floor(x) + ',' + Math.floor(y);
+    const stuck = new Set(pts(player.x, player.y).filter(([x, y]) => World.blocks(x, y)).map(key));   // whatever you're already inside can't hold you there
+    const col = (x, y) => pts(x, y).some(p => World.blocks(p[0], p[1]) && !stuck.has(key(p)));
     const nx = player.x + mx * sp * dt, ny = player.y + my * sp * dt;
     if (!col(nx, player.y)) player.x = nx; if (!col(player.x, ny)) player.y = ny;
     player.moving = true; player.at += dt;

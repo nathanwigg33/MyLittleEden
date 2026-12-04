@@ -333,3 +333,6 @@ button{font:inherit;cursor:pointer}
 .hearts{color:#e83a5a;font-size:13px;letter-spacing:1px}.hearts span{color:#d8c8b0}
 .buyani{text-align:center;padding:10px 6px}.buyani img{width:72px;height:72px;image-rendering:pixelated}.buyani p{margin:6px 0 8px;font-weight:700}
 .buyani input{font:inherit;font-size:18px;padding:8px 12px;border-radius:10px;border:2px solid #c8a878;background:#fffaf0;width:70%;text-align:center}
+
+.slot.fishmore:after{content:'+';position:absolute;left:3px;top:1px;font:900 12px/1 sans-serif;color:#2a6aa0;text-shadow:0 0 2px #fff,0 0 2px #fff}
+.fishlist .shoprow.held{border-color:#3a90d0;background:#eaf4fb}
