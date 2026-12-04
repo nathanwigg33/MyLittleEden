@@ -221,7 +221,7 @@ function drawObject(g, o, x, y, t) {
     case 'shell': case 'wreck': case 'lighthouse': drawSeaObj(g, o, x, y, t); break;
     case 'node': case 'ladder': case 'ladder_up': case 'minecart': drawMineObj(g, o, x, y, t); break;
     case 'stairs_down': case 'stairs_up': case 'mcart': case 'rubble': case 'boards': case 'bridge_broken': case 'cbridge': case 'ford': case 'chasm': case 'rbridge': case 'cchest': case 'crystal': case 'oforge': case 'oanvil': case 'pillar': case 'ctorch': drawCaveObj(g, o, x, y, t); break;
-    case 'decor': drawDecor(g, o.k, x * 16 + 8, y * 16 + 15, t); break;
+    case 'decor': drawDecor(g, o.k, x * 16 + 8, y * 16 + 15, t, o); break;
     case 'forage': drawForage(g, o, x, y, t); break;
     case 'trough': drawTrough(g, o, x, y); break;
     case 'dock': case 'bridge': case 'deck': break;

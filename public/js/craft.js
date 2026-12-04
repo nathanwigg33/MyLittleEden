@@ -698,6 +698,7 @@ function toolWins(it) {
   const s = selItem(), tl = s && ITEMS[s.id].tool, o = it.o;
   if (!['pick', 'axe', 'hoe'].includes(tl) || World.cur !== 'farm' || !MOVABLE[o.t] || o.t === 'mach') return false;   // machines: tap and choose “Pick it up”
   if (o.t === 'chest2' && o.items.some(Boolean)) return false; if (o.t === 'mach' && o.out) return false; if (o.t === 'bench' && tl !== 'pick') return false;
+  if (o.t === 'decor' && o.k === 'arbor' && o.ripe) return false;   // ripe grapes: tapping picks them
   return true;
 }
 function toolPickUp() {

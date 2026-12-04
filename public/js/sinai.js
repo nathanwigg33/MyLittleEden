@@ -158,7 +158,7 @@ const DECOR = {
 };
 function decorItems() { const o = {}; for (const k in DECOR) o['decor_' + k] = { n: DECOR[k].n, icon: 'decor_' + k, place: k, price: 0, d: DECOR[k].d + ' Select it and face an empty spot on your farm to place it.' }; return o }
 // pixel art for each decoration, drawn with its feet at (cx, by)
-function drawDecor(g, k, cx, by, t) {
+function drawDecor(g, k, cx, by, t, o) {
   const P = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(Math.round(cx + x), Math.round(by + y), w, h) }, ink = '#2a1e18';
   const stone = ['#8e867c', '#b4ac9f', '#d4ccbe'], gold = ['#b07a16', '#eabf40', '#fff0a0'], cop = ['#7a3a1c', '#c8743a', '#f0a868'];
   P('rgba(0,0,0,.22)', -7, -1, 14, 2);
@@ -189,7 +189,7 @@ function drawDecor(g, k, cx, by, t) {
       P(ink, -2, -17, 4, 9); P(stone[1], -1, -16, 2, 8); P(ink, -5, -19, 10, 3); P(stone[2], -4, -18, 8, 1); P('#3aa0e8', -1, -14, 2, 2);
       for (let i = 0; i < 4; i++) { const k2 = (t * 1.6 + i / 4) % 1, x = (i % 2 ? 1 : -1) * (1 + k2 * 5), y = -20 - Math.sin(k2 * Math.PI) * 6 + k2 * 13; P(`rgba(200,236,255,${.9 - k2 * .4})`, x, y, 1, 2) }
       if (Math.sin(t * 5) > .6) P('#ffffff', 3, -6, 1, 1); break;
-    default: drawCraftDecor(g, k, cx, by, t);
+    default: drawCraftDecor(g, k, cx, by, t, o);
   }
 }
 function makeDecorIcons() { for (const k in DECOR) { if (DECOR[k].craft) continue; const c = mkc(20, 44), g = c.getContext('2d'); drawDecor(g, k, 10, 43, 0); const s = trimCanvas(c); AT['decor_' + k] = [s] } }
@@ -223,6 +223,7 @@ function placeDecor(slot) {
   World.place(x, y, o); it.n--; if (it.n <= 0) state.inv[slot] = null; sfx.plant(); chips(x + .5, y + .5, '#d4ccbe', 6); updateHUD(); save();
 }
 async function decorAction(r) {
+  if (r.o.k === 'arbor' && await arborAction(r)) return;
   if (r.o.k === 'bench') { sitOn(r); return }
   if (r.o.k === 'sign') { const v = await say(r.o.text || 'The sign is blank.', [['Write on it', 2], ['Pick up', 1], ['OK', 0]]); if (v === 2) { r.o.text = signText(r.o.text || ''); save() } if (v !== 1) return }
   else { const v = await say(`Your ${DECOR[r.o.k].n}. Pick it up?`, [['Pick up', 1], ['Leave it', 0]]); if (!v) return }

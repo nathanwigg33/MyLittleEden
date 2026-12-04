@@ -33,7 +33,7 @@ Object.assign(MACH, {
 Object.assign(CDECOR, {
   oillamp: { n: 'Oil Lamp', d: 'A clay oil lamp on a stone stand. It burns all night.', light: [52, .95] },
   olivetree: { n: 'Potted Olive Tree', d: 'A little olive tree in a big clay pot, silver-green and full of olives.' },
-  arbor: { n: 'Grape Arbor', d: 'A wooden arbor covered in grapevines. “Every man under his vine.”' },
+  arbor: { n: 'Grape Arbor', d: 'A wooden arbor covered in grapevines. In summer and autumn it gives a bunch of grapes every 3 days; tap it to pick them. “Every man under his vine.”' },
 });
 for (const k of ['oillamp', 'olivetree', 'arbor']) DECOR[k] = Object.assign({ craft: 1, need: {}, fee: 0 }, CDECOR[k]);
 
@@ -46,12 +46,38 @@ for (const r of [
 ]) { let at = -1; RECIPES.forEach((q, i) => { if (q.cat === r.cat && (q.sub || '') === (r.sub || '')) at = i }); RECIPES.splice(at < 0 ? RECIPES.length : at + 1, 0, r) }
 
 // Joseph's things for your farm, Peter's trap and Jesse's lantern
-CARP_ITEMS.push({ id: 'decor_arbor', d: 'A wooden arbor covered in grapevines. Place it anywhere on your farm.', money: 800, wood: 40, stone: 0, un: ['heart', 'joseph', 2] });
+CARP_ITEMS.push({ id: 'decor_arbor', d: 'A wooden arbor covered in grapevines. Place it on your farm and pick grapes every 3 days in summer and autumn.', money: 800, wood: 40, stone: 0, un: ['heart', 'joseph', 2] });
 const TRAP = { price: 1500, un: ['fish', 15] };
 const LANTERN = { price: 1500, bar: 'bar_iron', n: 2, un: ['mine', 2] };
 
+// ---------- grapes from the arbor ----------
+{ const pp = MACH.press.proc, jp = MACH.jar.proc;
+  MACH.press.proc = id => id === 'grapes' ? { out: 'juice_grapes', n: 1, min: 3 * 1440 } : pp(id);
+  MACH.jar.proc = id => id === 'grapes' ? { out: 'raisins', n: 1, min: 2 * 1440 } : jp(id); }
+function arborNight() {
+  const F = World.maps.farm || World; if (!F.objs) return;
+  F.objs.forEach(o => {
+    if (!o || o.t !== 'decor' || o.k !== 'arbor') return;
+    if (state.season === 0 || state.season === 3) { o.ripe = false; o.d = 0; return }   // grapes grow in summer and autumn
+    if (o.ripe) return; o.d = (o.d || 0) + 1; if (o.d >= 3) { o.ripe = true; o.d = 0 }
+  });
+}
+async function arborAction(r) {
+  const o = r.o;
+  if (o.ripe) {
+    if (!canTake('grapes')) { bagFullToast(); return true }
+    const n = ri(3, 5); addItem('grapes', n); note('grapes', n); o.ripe = false; o.d = 0; gainXP('farm', 6); sfx.pick(); leaves(r.x + .5, r.y - .5, 4); updateHUD(); save(); return true;
+  }
+  const when = state.season === 0 ? 'The vine is budding. Grapes will come in summer.' : state.season === 3 ? 'The vine rests in winter. Grapes will come again next summer.' : `The grapes are still green. They’ll be ripe in ${3 - (o.d || 0)} day${3 - (o.d || 0) === 1 ? '' : 's'}.`;
+  const v = await say(`Your grape arbor. ${when}`, [['Pick it up', 1], ['OK', 0]]); if (!v) return true;
+  return false;   // carry on to the normal pick-up
+}
+
 function moreItems() {
   return {
+    grapes: { n: 'Grapes', icon: 'ic_grapes', price: 80, food: 25, d: 'Sweet grapes from your arbor. Eat them for +25 energy, press them into juice, or dry them into raisins in a preserves jar.' },
+    juice_grapes: { n: 'Grape Juice', icon: 'ic_grapejuice', price: 210, d: 'Pressed from your own grapes. Sells for ₪210.' },
+    raisins: { n: 'Raisins', icon: 'ic_raisins', price: 190, food: 45, d: 'Dried grapes. Abigail brought David a hundred clusters of raisins (1 Samuel 25:18). Eat them for +45 energy.' },
     dove: { n: 'Homing Dove', icon: 'ic_dove', home: 1, price: 10, d: 'Let it go anywhere and follow it straight home to your farm.' },
     lantern: { n: 'Miner’s Lantern', icon: 'ic_lantern', price: 0, d: 'Lights up much more of the Sinai Caverns around you.' },
   };
@@ -166,7 +192,7 @@ machineAction = async function (r) {
 };
 const _craftNight = craftNight;
 craftNight = function () {
-  const n = _craftNight(), F = World.maps.farm || World;
+  const n = _craftNight(), F = World.maps.farm || World; arborNight();
   if (F.objs) F.objs.forEach(o => { if (o && o.t === 'mach' && o.k === 'trap' && !o.out) { o.out = trapCatch(); o.n = 1; o.ready = 0 } });
   return n;
 };
@@ -200,7 +226,7 @@ drawMach = function (g, k, cx, by, t, o) {
   if (o && o.out) { const f = Math.sin(t * 6) > 0; P('#bcd8e8', -3, top - 3 + (f ? 0 : 1), 4, 2); P('#e8f4fa', -3, top - 3 + (f ? 0 : 1), 1, 1); if (Math.sin(t * 3) > .3) P('#ffffff', -5, top - 6, 1, 1) }
 };
 const _drawCraftDecor = drawCraftDecor;
-drawCraftDecor = function (g, k, cx, by, t) {
+drawCraftDecor = function (g, k, cx, by, t, o) {
   if (!['oillamp', 'olivetree', 'arbor'].includes(k)) return _drawCraftDecor(g, k, cx, by, t);
   const P = (c, a, b, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(Math.round(cx + a), Math.round(by + b), w, h) };
   const blob = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(Math.round(cx + x), Math.round(by + y), r, 0, 7); g.fill() };
@@ -228,15 +254,20 @@ drawCraftDecor = function (g, k, cx, by, t) {
   for (const a of [-14, 11]) { P(INK, a, -34, 4, 34); P(WD[1], a + 1, -33, 2, 33); P(WD[2], a + 1, -33, 1, 33) }
   P(INK, -16, -37, 32, 4); P(WD[2], -15, -36, 30, 1); P(WD[1], -15, -35, 30, 1);
   for (const a of [-12, -6, 0, 6]) { P(INK, a, -40, 3, 4); P(WD[2], a + 1, -39, 1, 3) }
-  const leaf = (x, y) => { P(INK, x - 1, y - 1, 5, 4); P('#4a9a3a', x, y, 3, 2); P('#7ac85a', x, y, 1, 1) };
+  // in the world the vine follows the seasons: buds in spring, green grapes ripening, purple when ripe, bare in winter (the icon shows it ripe)
+  const st = !o ? 'ripe' : state.season === 3 ? 'bare' : state.season === 0 ? 'spring' : o.ripe ? 'ripe' : 'green';
+  const leaf = (x, y) => { if (st === 'bare' && (x + y) % 3) return; P(INK, x - 1, y - 1, 5, 4); P(st === 'bare' ? '#8a6a44' : '#4a9a3a', x, y, 3, 2); P(st === 'bare' ? '#a8865a' : '#7ac85a', x, y, 1, 1) };
   for (let i = 0; i < 9; i++) leaf(-15 + i * 3.6, -38 + (i % 2) * 2);
   for (let i = 0; i < 4; i++) { leaf(-15 + (i % 2), -29 + i * 6); leaf(10 + (i % 2), -27 + i * 6) }
   const sway = Math.round(Math.sin(t * 1.3 + cx) * .6);
+  if (st === 'bare' || st === 'spring') { if (st === 'spring') for (const [x, y] of [[-8, -32], [3, -33], [8, -31], [-3, -34]]) { P('#f4f0c0', x, y, 1, 1); P('#c8e070', x + 1, y + 1, 1, 1) } return }
+  const gc = st === 'ripe' ? ['#7a3a9a', '#b07ad0'] : ['#8ab84a', '#c8e888'];
   for (const [x, y] of [[-8, -33], [3, -33], [8, -32]]) {
     P('#3f8a3a', x + 1, y, 1, 2);
     for (const [dx, dy] of [[0, 2], [2, 2], [-1, 4], [1, 4], [3, 4], [0, 6], [2, 6], [1, 8]]) { P(INK, x + dx - 1 + sway, y + dy - 1, 3, 3) }
-    for (const [dx, dy] of [[0, 2], [2, 2], [-1, 4], [1, 4], [3, 4], [0, 6], [2, 6], [1, 8]]) { P('#7a3a9a', x + dx + sway, y + dy, 2, 2); P('#b07ad0', x + dx + sway, y + dy, 1, 1) }
+    for (const [dx, dy] of [[0, 2], [2, 2], [-1, 4], [1, 4], [3, 4], [0, 6], [2, 6], [1, 8]]) { P(gc[0], x + dx + sway, y + dy, 2, 2); P(gc[1], x + dx + sway, y + dy, 1, 1) }
   }
+  if (st === 'ripe' && o && Math.sin(t * 2.6 + cx) > .9) { P('#ffffff', 9, -27, 1, 3); P('#ffffff', 8, -26, 3, 1) }
 };
 
 // ---------- icons: the new things, and clearer art for a few old ones ----------
@@ -269,6 +300,12 @@ function moreIcons() {
     { k: INK, W: '#ffffff', S: '#c8d0dc', o: '#f0a040', g: '#7ac85a', G: '#3f8a3a' });
   mk('ic_lantern', R => { R(INK, 6, 0, 4, 2); R(INK, 7, 1, 2, 2); R(INK, 3, 3, 10, 2); R(FE[2], 4, 3, 8, 1); R(INK, 3, 5, 10, 9); R('#ffd860', 4, 6, 8, 7); R('#fff4c2', 6, 7, 3, 4); R('#ff9a30', 7, 9, 2, 3);
     for (const x of [4, 11]) R(FE[1], x, 5, 1, 9); R(FE[1], 7, 5, 2, 1); R(INK, 2, 14, 12, 2); R(FE[1], 3, 14, 10, 1) });
+  grid('ic_grapes', ['', '.......kk', '......kGk.kkk', '......kGkkgggk', '.....kkkkkGggk', '....kvlvkkkkk', '...kvwvlvk', '...kvvlvvk', '..kvlvkvlvk', '..kvvkvvlvk', '...kvlvlvvk', '...kvvlvvk', '....kvlvk', '.....kvk', '......k'],
+    { k: INK, G: '#3f8a3a', g: '#5aa83a', l: '#c890e0', v: '#8a3aa8', w: '#f4e0ff' });
+  grid('ic_raisins', ['', '', '', '', '....kkkkkkk', '...kbaabaabk', '..kabbabbabak', '..kbabaabbabk', '..kkkkkkkkkkk', '..kCccccccccCk', '...kCccccccCk', '....kkkkkkkk'],
+    { k: INK, a: '#6a3a2a', b: '#8a5038', C: '#a85a2a', c: '#e09a5a' });
+  grid('ic_grapejuice', ['......kkk', '.....kWWk', '......kk', '.....kWWk', '....kWppWk', '...kWpppPWk', '...kWpppPWk', '...kWppPPWk', '...kWpppPWk', '...kWpppPWk', '...kWppPPWk', '....kWWWWk', '.....kkkk'],
+    { k: INK, W: '#d8e8f0', p: '#8a3aa8', P: '#5a1a78' });
   big('mach_seedmaker', g => drawMach(g, 'seedmaker', 20, 47, 0, null));
   big('mach_trap', g => drawMach(g, 'trap', 20, 47, 0, null));
   for (const k of ['oillamp', 'olivetree', 'arbor']) big('decor_' + k, g => drawCraftDecor(g, k, 20, 47, 0));

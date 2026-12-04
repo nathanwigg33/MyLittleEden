@@ -81,8 +81,8 @@ function skillOfItem(id) {
   if (CROPS[id]) return 'farm';
   if (id.startsWith('fish_')) return FISH[id.slice(5)] && !FISH[id.slice(5)].junk ? 'fish' : null;
   if (id.startsWith('ore_')) return 'mine';
-  if (/^(jar_|juice_|smoked_)/.test(id) || ['flour', 'honey', 'linen', 'cheese', 'gcheese', 'woolcloth'].includes(id)) return 'craft';
-  if (['egg', 'egg_l', 'milk', 'milk_l', 'gmilk', 'gmilk_l', 'wool', 'truffle'].includes(id)) return 'farm';
+  if (/^(jar_|juice_|smoked_)/.test(id) || ['flour', 'honey', 'linen', 'raisins', 'juice_grapes', 'cheese', 'gcheese', 'woolcloth'].includes(id)) return 'craft';
+  if (['grapes', 'egg', 'egg_l', 'milk', 'milk_l', 'gmilk', 'gmilk_l', 'wool', 'truffle'].includes(id)) return 'farm';
   const r = RECIPES.find(q => q.id === id); if (r && r.cat === 'food' && r.sub !== 'Supplies') return 'craft';
   return null;
 }
