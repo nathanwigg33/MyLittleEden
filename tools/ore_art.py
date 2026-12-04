@@ -70,8 +70,8 @@ def crystal(P, x, base, hgt, c):
     P[x, base - hgt + 1] = (255, 255, 255, 255)
 
 METAL = {
-    'copper': ((122, 58, 30), (205, 110, 58), (250, 176, 112)),
-    'iron': ((92, 46, 36), (156, 82, 60), (206, 140, 110)),
+    'copper': ((150, 64, 20), (236, 124, 44), (255, 196, 120)),    # bright orange
+    'iron': ((50, 60, 78), (100, 118, 142), (168, 186, 208)),        # cool steel blue-grey
     'silver': ((132, 142, 158), (206, 214, 226), (255, 255, 255)),
     'gold': ((176, 112, 22), (242, 192, 52), (255, 240, 150)),
     'coal': ((10, 10, 14), (34, 34, 42), (96, 100, 124)),
@@ -92,6 +92,8 @@ def node(kind):
         for (x, y) in spots: nugget(P, x, y, METAL[kind], 3 if kind != 'coal' else 4, 2 if kind != 'coal' else 3)
         if kind == 'copper':                                      # green patina flecks
             for (x, y) in [(8, 6), (13, 5), (4, 11)]: P[x, y] = (88, 170, 130, 255)
+        if kind == 'iron':                                        # rust specks
+            for (x, y) in [(8, 6), (13, 5), (3, 10)]: P[x, y] = (176, 92, 52, 255)
     elif kind in GEM:
         # a cluster of crystals growing out of the top, plus a couple of chips in the rock face
         out = Image.new('RGBA', (18, 22)); out.alpha_composite(im, (0, 5)); P = out.load()
@@ -104,10 +106,11 @@ def lump(kind):
     """the item: a chunk of raw ore (14 x 12)"""
     pal = [(70, 62, 58), (96, 86, 80), (124, 114, 104), (150, 140, 128), (176, 166, 152)]
     if kind == 'coal': pal = [(18, 18, 22), (30, 30, 36), (44, 44, 54), (64, 66, 80), (100, 104, 128)]
-    if kind == 'iron': pal = [(74, 44, 38), (104, 64, 52), (132, 86, 68), (160, 110, 88), (190, 140, 116)]
+    if kind == 'iron': pal = [(52, 54, 64), (72, 76, 90), (94, 100, 116), (118, 126, 144), (146, 156, 176)]   # dark slate
     m = shape(14, 11, [(.09, 3, 9), (.06, 4, 3)], 9); im, m = shade_rock(m, 9, pal); P = im.load()
     if kind in METAL and kind != 'coal':
-        for (x, y) in ([(3, 3), (8, 4), (5, 7)] if kind != 'iron' else [(3, 4), (8, 3)]): nugget(P, x, y, METAL[kind])
+        for (x, y) in [(3, 3), (8, 4), (5, 7)]: nugget(P, x, y, METAL[kind])
+        if kind == 'iron': P[10, 7] = (176, 92, 52, 255); P[2, 6] = (176, 92, 52, 255)   # a few rust specks
         if kind == 'copper': P[10, 7] = (88, 170, 130, 255); P[3, 7] = (88, 170, 130, 255)
     if kind == 'coal':
         for (x, y) in [(4, 3), (8, 5), (6, 7)]: P[x, y] = (150, 156, 190, 255)

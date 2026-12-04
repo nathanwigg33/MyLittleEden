@@ -336,3 +336,5 @@ button{font:inherit;cursor:pointer}
 
 .slot.fishmore:after{content:'+';position:absolute;left:3px;top:1px;font:900 12px/1 sans-serif;color:#2a6aa0;text-shadow:0 0 2px #fff,0 0 2px #fff}
 .fishlist .shoprow.held{border-color:#3a90d0;background:#eaf4fb}
+
+#hotbar[data-row]:not([data-row=''])::before{content:attr(data-row);position:absolute;left:8px;top:-19px;background:#4a2e18;color:#ffe9c0;font:700 11px/1 system-ui,sans-serif;padding:4px 8px;border-radius:8px 8px 0 0}

@@ -295,15 +295,18 @@ function load() {
 }
 
 // ---------- HUD ----------
+// the toolbar shows whichever row of your bag the selected item is in
+const hbBase = () => Math.floor(Math.min(state.sel || 0, state.inv.length - 1) / HOTBAR) * HOTBAR;
 function renderHotbar() {
-  const hb = $('#hotbar'); if (hb.children.length !== HOTBAR) { hb.innerHTML = ''; for (let i = 0; i < HOTBAR; i++) { const s = document.createElement('div'); s.className = 'slot'; s.dataset.i = i; s.innerHTML = '<img><span class="n"></span><span class="wb"><i></i></span>'; s.addEventListener('pointerdown', e => { e.stopPropagation(); ensureAudio(); const again = state.sel === i && state.inv[i] && state.inv[i].fish; state.sel = i; sfx.tap(); renderHotbar(); if (again) openFishPicker() }); hb.appendChild(s) } }
-  [...hb.children].forEach((el, i) => { const s = state.inv[i]; el.classList.toggle('sel', i === state.sel); const img = el.querySelector('img'); if (s) { img.src = iconURL(ITEMS[s.id].icon); img.style.visibility = 'visible' } else img.style.visibility = 'hidden'; el.querySelector('.n').textContent = s && s.n > 1 ? s.n : ''; el.classList.toggle('fishmore', !!(s && s.fish && fishKinds().length > 1)); const wb = el.querySelector('.wb'); wb.style.display = s && s.id === 'can' ? 'block' : 'none'; if (s && s.id === 'can') wb.firstChild.style.width = (state.can / canMax() * 100) + '%' });
+  const hb = $('#hotbar'); if (hb.children.length !== HOTBAR) { hb.innerHTML = ''; for (let i = 0; i < HOTBAR; i++) { const s = document.createElement('div'); s.className = 'slot'; s.dataset.i = i; s.innerHTML = '<img><span class="n"></span><span class="wb"><i></i></span>'; s.addEventListener('pointerdown', e => { e.stopPropagation(); ensureAudio(); const j = hbBase() + i, again = state.sel === j && state.inv[j] && state.inv[j].fish; state.sel = j; sfx.tap(); renderHotbar(); if (again) openFishPicker() }); hb.appendChild(s) } }
+  const base = hbBase(), rows = Math.ceil(state.inv.length / HOTBAR); hb.dataset.row = base ? `Row ${base / HOTBAR + 1} of ${rows}` : '';
+  [...hb.children].forEach((el, k) => { const i = base + k, s = state.inv[i]; el.classList.toggle('sel', i === state.sel); const img = el.querySelector('img'); if (s) { img.src = iconURL(ITEMS[s.id].icon); img.style.visibility = 'visible' } else img.style.visibility = 'hidden'; el.querySelector('.n').textContent = s && s.n > 1 ? s.n : ''; el.classList.toggle('fishmore', !!(s && s.fish && fishKinds().length > 1)); const wb = el.querySelector('.wb'); wb.style.display = s && s.id === 'can' ? 'block' : 'none'; if (s && s.id === 'can') wb.firstChild.style.width = (state.can / canMax() * 100) + '%' });
   const s = selItem(); $('#btnA img').src = s ? iconURL(ITEMS[s.id].icon) : ''; $('#btnA img').style.visibility = s ? 'visible' : 'hidden';
 }
 let hudSig = '';
 function updateHUD() {
   syncFish();
-  const sig = [state.can, state.time, state.money, state.day, Math.round(state.energy), state.sel, JSON.stringify(state.inv.slice(0, HOTBAR))].join('|');
+  const sig = [state.can, state.time, state.money, state.day, Math.round(state.energy), state.sel, JSON.stringify(state.inv.slice(hbBase(), hbBase() + HOTBAR))].join('|');
   $('#btnA').classList.toggle('talk', !!(interactTarget() || villagerNear() || (!state.inBoat && boat().map === World.cur && Math.hypot(boat().x - player.x, boat().y - player.y) < 2.6)));
   if (sig === hudSig) return; hudSig = sig;
   $('#cDay').textContent = `${weekday()}. ${SEASONS[state.season]} ${state.day}`; $('#cTime').textContent = fmtTime(state.time);
@@ -320,8 +323,8 @@ function closeMenu() { menuOpen = false; $('#menu').classList.remove('on'); rend
 function renderMenu(tab) {
   const b = $('#menu .mbody');
   if (tab === 'bag') {
-    let h = '<div class="grid">'; state.inv.forEach((s, i) => { h += `<div class="slot ${i === bagSel ? 'pick' : ''} ${i < HOTBAR ? 'hb' : ''}" data-i="${i}">${s ? `<img src="${iconURL(ITEMS[s.id].icon)}"><span class="n">${s.n > 1 ? s.n : ''}</span>` : ''}</div>` }); h += '</div>';
-    const s = bagSel !== null && state.inv[bagSel]; if (s && s.fish) h += `<div class="muted" style="margin:8px 2px 4px">All your fish share this slot. Hold the kind you want to use or give.</div>` + fishListHTML(k => fishRef && fishRef.id === k ? '<span class="pr">Holding</span>' : `<button class="btn" data-hold="${k}">Hold</button>`); else h += s ? `<div class="detail"><img src="${iconURL(ITEMS[s.id].icon)}"><div><b>${ITEMS[s.id].n}</b><div class="muted">${ITEMS[s.id].d}</div></div></div>` : '<p class="muted">Tap an item to see it. Tap a second slot to swap them. The top row is your toolbar.</p>';
+    let h = '<div class="grid">'; state.inv.forEach((s, i) => { h += `<div class="slot ${i === bagSel ? 'pick' : ''} ${i >= hbBase() && i < hbBase() + HOTBAR ? 'hb' : ''}" data-i="${i}">${s ? `<img src="${iconURL(ITEMS[s.id].icon)}"><span class="n">${s.n > 1 ? s.n : ''}</span>` : ''}</div>` }); h += '</div>';
+    const s = bagSel !== null && state.inv[bagSel]; if (s && s.fish) h += `<div class="muted" style="margin:8px 2px 4px">All your fish share this slot. Hold the kind you want to use or give.</div>` + fishListHTML(k => fishRef && fishRef.id === k ? '<span class="pr">Holding</span>' : `<button class="btn" data-hold="${k}">Hold</button>`); else h += s ? `<div class="detail"><img src="${iconURL(ITEMS[s.id].icon)}"><div><b>${ITEMS[s.id].n}</b><div class="muted">${ITEMS[s.id].d}</div></div></div>` : '<p class="muted">Tap an item to see it. Tap a second slot to swap them. The highlighted slots are on your toolbar right now.</p>';
     b.innerHTML = h;
     b.querySelectorAll('[data-i]').forEach(el => el.onclick = () => { const i = +el.dataset.i; sfx.tap(); if (bagSel === null || bagSel === i) { bagSel = bagSel === i ? null : i } else { const t = state.inv[i]; state.inv[i] = state.inv[bagSel]; state.inv[bagSel] = t; bagSel = null } renderMenu('bag') });
     b.querySelectorAll('[data-hold]').forEach(el => el.onclick = () => { holdFish(el.dataset.hold); sfx.tap(); renderMenu('bag') });
